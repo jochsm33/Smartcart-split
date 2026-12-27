@@ -28,6 +28,55 @@
                 }
             }
         }
+        async function compressReceiptFile(file, maxWidth = 1600, quality = 0.82) {
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, maxWidth / bitmap.width);
+  const canvas = document.createElement("canvas");
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+
+  const ctx = canvas.getContext("2d");
+  ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+
+  const dataUrl = canvas.toDataURL("image/jpeg", quality);
+  return {
+    imageBase64: dataUrl.split(",")[1],
+    mimeType: "image/jpeg",
+  };
+}
+
+async function scanReceiptWithApi(file) {
+  const payload = await compressReceiptFile(file);
+
+  const res = await fetch("/api/parse-receipt", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(payload),
+  });
+
+  const data = await res.json();
+  if (!res.ok) {
+    throw new Error(data.error || `Receipt scan failed (${res.status})`);
+  }
+
+  const reviewItems = (data.items || []).map((item, idx) => ({
+    id: idx + 1,
+    rawText: item.raw_text || "",
+    name: item.normalized_name || item.raw_text || "Unknown item",
+    qty: item.quantity ?? 1,
+    unitPrice: Number(item.unit_price ?? item.line_total ?? 0),
+    lineTotal: Number(item.line_total ?? item.unit_price ?? 0),
+    store: data.store_name || "",
+    zip: data.store_zip || "",
+    date: data.purchase_date || "",
+  }));
+
+  return {
+    storeName: data.store_name || "Unknown Store",
+    total: data.total ?? null,
+    items: reviewItems,
+  };
+}
     </script>
     <style>
         body {
