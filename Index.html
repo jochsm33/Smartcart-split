@@ -1,0 +1,1604 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>SmartCart Split — Multi-Store Grocery Optimizer</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Inter Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+                    },
+                    colors: {
+                        costco: { DEFAULT: '#E31837', dark: '#B8122B', soft: '#FEF2F2', blue: '#005DAA' },
+                        walmart: { DEFAULT: '#0071CE', dark: '#005A9C', soft: '#EFF6FF', accent: '#FFC220' },
+                        sams: { DEFAULT: '#004B87', dark: '#003561', soft: '#F0F9FF', teal: '#0082A8' },
+                        winco: { DEFAULT: '#15803D', dark: '#166534', soft: '#F0FDF4' },
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #F8FAFC;
+            color: #0F172A;
+            -webkit-tap-highlight-color: transparent;
+        }
+        /* Custom subtle scrollbar for horizontal tables */
+        .custom-scroll::-webkit-scrollbar {
+            height: 6px;
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #F1F5F9;
+            border-radius: 999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #CBD5E1;
+            border-radius: 999px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94A3B8;
+        }
+        /* Range slider styling */
+        input[type=range] {
+            accent-color: #0F172A;
+        }
+        /* Checkbox strike-through transition */
+        .item-checked {
+            opacity: 0.55;
+            text-decoration: line-through;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-fade {
+            animation: fadeIn 0.25s ease-out forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen pb-20">
+
+    <!-- Toast Notification Container (No alert() used) -->
+    <div id="toast" class="fixed bottom-5 right-5 z-50 hidden max-w-xs sm:max-w-sm bg-slate-900 text-white px-4 py-3 rounded-2xl shadow-xl border border-slate-700 flex items-center gap-3 transition-all">
+        <span id="toast-icon" class="text-emerald-400">
+            <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        </span>
+        <span id="toast-msg" class="text-sm font-medium"></span>
+    </div>
+
+    <!-- Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3.5">
+            <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 flex items-center justify-center text-white shadow-sm shrink-0">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m0 0a2 2 0 100 4 2 2 0 000-4zm-8 2a2 2 0 11-4 0 2 2 0 014 0z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <div class="flex items-center flex-wrap gap-2">
+                            <h1 class="text-xl font-extrabold tracking-tight text-slate-900">SmartCart Split</h1>
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-800 border border-amber-200">
+                                <span class="w-1.5 h-1.5 rounded-full bg-amber-500 animate-pulse"></span>
+                                Interactive Prototype • Editable Sample Prices
+                            </span>
+                        </div>
+                        <p class="text-xs text-slate-500 mt-0.5">Multi-store unit price optimizer for Costco, Walmart, Sam's Club &amp; WinCo</p>
+                    </div>
+                </div>
+
+                <!-- Header Actions -->
+                <div class="flex items-center flex-wrap gap-2 self-start sm:self-auto">
+                    <button id="btn-open-scan" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                        Scan Receipt
+                    </button>
+                    <button id="btn-export" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M8 5H6a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2v-1M8 5a2 2 0 002 2h2a2 2 0 002-2M8 5a2 2 0 012-2h2a2 2 0 012 2m0 0h2a2 2 0 012 2v3m2 4H10m0 0l3-3m-3 3l3 3"/>
+                        </svg>
+                        Export Split List
+                    </button>
+                    <button id="btn-open-add" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold shadow-sm transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/>
+                        </svg>
+                        Add Item
+                    </button>
+                    <button id="btn-reset" title="Reset to sample prices" class="inline-flex items-center justify-center p-2 rounded-xl bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition cursor-pointer">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/>
+                        </svg>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 space-y-6">
+
+        <!-- Transparent Notice Banner -->
+        <div class="bg-slate-900/5 border border-slate-200/80 rounded-2xl px-4 py-2.5 flex items-start sm:items-center gap-2.5 text-xs text-slate-600">
+            <svg class="w-4 h-4 text-slate-500 shrink-0 mt-0.5 sm:mt-0" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/>
+            </svg>
+            <p>
+                <strong>Note:</strong> Live browser apps cannot directly scrape private store sites (Costco, WinCo, etc.). Sample local prices are pre-loaded — click any price in the <strong>Comparison Matrix</strong> to update it for your area. Changes auto-save in your browser.
+            </p>
+        </div>
+
+        <!-- Store Toggles & Minimum Savings Threshold Bar -->
+        <section class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 sm:p-5">
+            <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-5">
+                <!-- Store Selector Pills -->
+                <div class="space-y-2">
+                    <div class="flex items-center justify-between sm:justify-start gap-2">
+                        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-500">Stores on This Trip</h2>
+                        <span class="text-[11px] text-slate-400">(Toggle to exclude a stop)</span>
+                    </div>
+                    <div id="store-toggles" class="flex flex-wrap gap-2">
+                        <!-- Rendered via JS -->
+                    </div>
+                </div>
+
+                <!-- Minimum Savings Threshold Slider -->
+                <div class="lg:w-80 bg-slate-50 border border-slate-200/80 rounded-xl p-3.5">
+                    <div class="flex items-center justify-between mb-1.5">
+                        <label for="threshold-slider" class="text-xs font-semibold text-slate-700">Min. savings to add extra stop</label>
+                        <span id="threshold-value" class="text-xs font-bold px-2 py-0.5 rounded-md bg-slate-900 text-white">$0.00</span>
+                    </div>
+                    <input id="threshold-slider" type="range" min="0" max="15" step="0.5" value="0" class="w-full h-2 bg-slate-200 rounded-lg cursor-pointer">
+                    <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                        <span>$0 (Always split)</span>
+                        <span>$5</span>
+                        <span>$10</span>
+                        <span>$15+</span>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Summary KPI Cards -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <!-- Total Optimized Cost -->
+            <div class="bg-gradient-to-br from-slate-900 to-slate-800 text-white rounded-2xl p-4 sm:p-5 shadow-md">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-medium text-slate-300">Optimized Split Total</span>
+                    <span id="kpi-stops-badge" class="text-[11px] font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-400/30 px-2 py-0.5 rounded-full">0 stops</span>
+                </div>
+                <div id="kpi-optimized-total" class="text-3xl font-extrabold mt-2 tracking-tight">$0.00</div>
+                <div id="kpi-items-count" class="text-xs text-slate-400 mt-1">0 active items in cart</div>
+            </div>
+
+            <!-- Savings vs Best Single Store -->
+            <div class="bg-white rounded-2xl border border-emerald-200 p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-emerald-800">Savings vs. Best Single Store</span>
+                    <span class="p-1 rounded-lg bg-emerald-50 text-emerald-600">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"/></svg>
+                    </span>
+                </div>
+                <div id="kpi-save-best" class="text-3xl font-extrabold text-emerald-600 mt-2 tracking-tight">$0.00</div>
+                <div id="kpi-best-single-name" class="text-xs text-slate-500 mt-1">vs. all items at —</div>
+            </div>
+
+            <!-- Savings vs Worst Single Store -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-slate-600">Savings vs. Worst Single Store</span>
+                    <span class="p-1 rounded-lg bg-slate-100 text-slate-600">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    </span>
+                </div>
+                <div id="kpi-save-worst" class="text-3xl font-extrabold text-slate-900 mt-2 tracking-tight">$0.00</div>
+                <div id="kpi-worst-single-name" class="text-xs text-slate-500 mt-1">vs. all items at —</div>
+            </div>
+
+            <!-- Pruned Stops Notice / Optimization Tip -->
+            <div class="bg-white rounded-2xl border border-slate-200 p-4 sm:p-5 shadow-sm flex flex-col justify-between">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs font-semibold text-slate-600">Trip Efficiency</span>
+                    <span class="p-1 rounded-lg bg-blue-50 text-blue-600">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 20l-5.447-2.724A1 1 0 013 16.382V5.618a1 1 0 011.447-.894L9 7m0 13l6-3m-6 3V7m6 10l4.553 2.276A1 1 0 0021 18.382V7.618a1 1 0 00-.553-.894L15 4m0 13V4m0 0L9 7"/></svg>
+                    </span>
+                </div>
+                <p id="kpi-efficiency-note" class="text-xs text-slate-600 mt-2 leading-relaxed">
+                    Every enabled stop saves you money on unit prices.
+                </p>
+                <div class="text-[11px] font-medium text-emerald-700 mt-2" id="kpi-checked-progress">0 / 0 checked off</div>
+            </div>
+        </section>
+
+        <!-- View Tabs -->
+        <div class="flex items-center justify-between flex-wrap gap-3">
+            <div class="inline-flex bg-slate-200/70 p-1 rounded-xl">
+                <button data-tab="split" class="tab-btn px-4 py-2 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm cursor-pointer">
+                    Optimal Trip Split
+                </button>
+                <button data-tab="matrix" class="tab-btn px-4 py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                    Comparison Matrix &amp; Edit
+                </button>
+                <button data-tab="chart" class="tab-btn px-4 py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900 cursor-pointer">
+                    Single-Store Chart
+                </button>
+            </div>
+            <div class="flex items-center gap-2 text-xs text-slate-500">
+                <span>Sort matrix:</span>
+                <select id="sort-select" class="bg-white border border-slate-200 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    <option value="name">Item Name (A–Z)</option>
+                    <option value="category">Category</option>
+                    <option value="savings">Biggest Savings</option>
+                </select>
+            </div>
+        </div>
+
+        <!-- TAB 1: Optimal Shopping Trip Split View -->
+        <section id="tab-split" class="space-y-4 animate-fade">
+            <div id="split-grid" class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                <!-- Store cards rendered dynamically -->
+            </div>
+        </section>
+
+        <!-- TAB 2: Side-by-Side Comparison Matrix View -->
+        <section id="tab-matrix" class="hidden animate-fade">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+                <div class="px-5 py-3.5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">Side-by-Side Unit Price Comparison</h3>
+                        <p class="text-xs text-slate-500">Click any store price cell to edit price &amp; pack size inline. Winning unit price is highlighted in green.</p>
+                    </div>
+                </div>
+                <div class="overflow-x-auto custom-scroll">
+                    <table class="w-full text-left border-collapse min-w-[760px]">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[11px] uppercase tracking-wider text-slate-500 font-bold">
+                                <th class="py-3 px-4 w-56">Item &amp; Qty</th>
+                                <th class="py-3 px-3 text-center">Costco</th>
+                                <th class="py-3 px-3 text-center">Walmart</th>
+                                <th class="py-3 px-3 text-center">Sam's Club</th>
+                                <th class="py-3 px-3 text-center">WinCo</th>
+                                <th class="py-3 px-4 text-right w-24">Action</th>
+                            </tr>
+                        </thead>
+                        <tbody id="matrix-tbody" class="divide-y divide-slate-100 text-sm">
+                            <!-- Rows rendered dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </section>
+
+        <!-- TAB 3: Single-Store Comparison Bar Chart -->
+        <section id="tab-chart" class="hidden animate-fade">
+            <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5 sm:p-6">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-6">
+                    <div>
+                        <h3 class="text-base font-bold text-slate-900">Single-Store Cart vs. SmartCart Split</h3>
+                        <p class="text-xs text-slate-500">Estimated total cost if you bought this exact list at just one store (scaled to match the winning pack quantity).</p>
+                    </div>
+                </div>
+                <div id="bar-chart-container" class="space-y-4">
+                    <!-- Visual bars rendered dynamically -->
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- Add Custom Item Modal -->
+    <div id="add-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-lg w-full shadow-2xl border border-slate-200 overflow-hidden animate-fade max-h-[90vh] flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">Add Custom Grocery Item</h3>
+                <button id="btn-close-add" class="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form id="add-item-form" class="p-5 space-y-4 overflow-y-auto custom-scroll">
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div class="sm:col-span-2">
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Item Name *</label>
+                        <input id="new-name" type="text" required placeholder="e.g., Peanut Butter" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-700 mb-1">Category</label>
+                        <select id="new-category" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                            <option value="Dairy & Eggs">Dairy &amp; Eggs</option>
+                            <option value="Meat & Protein">Meat &amp; Protein</option>
+                            <option value="Produce">Produce</option>
+                            <option value="Pantry">Pantry</option>
+                            <option value="Household">Household</option>
+                            <option value="Beverages">Beverages</option>
+                        </select>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Qty Needed</label>
+                            <input id="new-qty" type="number" min="1" step="1" value="1" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-700 mb-1">Unit</label>
+                            <select id="new-unit" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                                <option value="oz">oz</option>
+                                <option value="lb">lb</option>
+                                <option value="ct">ct</option>
+                                <option value="gal">gal</option>
+                                <option value="roll">roll</option>
+                            </select>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="border-t border-slate-100 pt-3">
+                    <p class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2.5">Store Prices &amp; Pack Sizes</p>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                        <div class="p-3 rounded-xl bg-red-50/60 border border-red-100 space-y-2">
+                            <span class="text-xs font-bold text-red-700">Costco</span>
+                            <div class="flex gap-2">
+                                <input id="new-costco-price" type="number" step="0.01" min="0" placeholder="Price $" required class="w-1/2 px-2.5 py-1.5 text-xs bg-white border border-red-200 rounded-lg">
+                                <input id="new-costco-size" type="number" step="0.1" min="0.1" placeholder="Size" required class="w-1/2 px-2.5 py-1.5 text-xs bg-white border border-red-200 rounded-lg">
+                            </div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-blue-50/60 border border-blue-100 space-y-2">
+                            <span class="text-xs font-bold text-blue-700">Walmart</span>
+                            <div class="flex gap-2">
+                                <input id="new-walmart-price" type="number" step="0.01" min="0" placeholder="Price $" required class="w-1/2 px-2.5 py-1.5 text-xs bg-white border border-blue-200 rounded-lg">
+                                <input id="new-walmart-size" type="number" step="0.1" min="0.1" placeholder="Size" required class="w-1/2 px-2.5 py-1.5 text-xs bg-white border border-blue-200 rounded-lg">
+                            </div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-sky-50/70 border border-sky-200 space-y-2">
+                            <span class="text-xs font-bold text-sky-900">Sam's Club</span>
+                            <div class="flex gap-2">
+                                <input id="new-sams-price" type="number" step="0.01" min="0" placeholder="Price $" required class="w-1/2 px-2.5 py-1.5 text-xs bg-white border border-sky-200 rounded-lg">
+                                <input id="new-sams-size" type="number" step="0.1" min="0.1" placeholder="Size" required class="w-1/2 px-2.5 py-1.5 text-xs bg-white border border-sky-200 rounded-lg">
+                            </div>
+                        </div>
+                        <div class="p-3 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+                            <span class="text-xs font-bold text-emerald-800">WinCo</span>
+                            <div class="flex gap-2">
+                                <input id="new-winco-price" type="number" step="0.01" min="0" placeholder="Price $" required class="w-1/2 px-2.5 py-1.5 text-xs bg-white border border-emerald-200 rounded-lg">
+                                <input id="new-winco-size" type="number" step="0.1" min="0.1" placeholder="Size" required class="w-1/2 px-2.5 py-1.5 text-xs bg-white border border-emerald-200 rounded-lg">
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" id="btn-cancel-add" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer">Add to Cart</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Inline Price Edit Modal -->
+    <div id="edit-price-modal" class="fixed inset-0 z-50 hidden bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-xs w-full shadow-2xl border border-slate-200 overflow-hidden animate-fade">
+            <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                    <h3 id="edit-modal-title" class="text-sm font-bold text-slate-900">Edit Price</h3>
+                    <p id="edit-modal-subtitle" class="text-xs text-slate-500">Item at Store</p>
+                </div>
+                <button id="btn-close-edit" class="p-1 rounded-lg hover:bg-slate-100 text-slate-400 cursor-pointer">
+                    <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+            <form id="edit-price-form" class="p-5 space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-700 mb-1">Shelf Price ($)</label>
+                    <input id="edit-price-input" type="number" step="0.01" min="0" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div>
+                    <label id="edit-size-label" class="block text-xs font-semibold text-slate-700 mb-1">Pack Size</label>
+                    <input id="edit-size-input" type="number" step="0.01" min="0.01" required class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-emerald-500">
+                </div>
+                <div class="flex justify-end gap-2 pt-2">
+                    <button type="button" id="btn-cancel-edit" class="px-3.5 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-100 cursor-pointer">Cancel</button>
+                    <button type="submit" class="px-4 py-2 rounded-xl text-xs font-bold bg-slate-900 hover:bg-slate-800 text-white cursor-pointer">Save</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- AI Receipt Scanner Modal -->
+    <div id="scan-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-md w-full shadow-2xl border border-slate-200 overflow-hidden animate-fade">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-gradient-to-r from-indigo-50/70 to-violet-50/70">
+                <div class="flex items-center gap-2.5">
+                    <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-indigo-600 to-violet-600 text-white flex items-center justify-center shrink-0">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M3 9a2 2 0 012-2h.93a2 2 0 001.664-.89l.812-1.22A2 2 0 0110.07 4h3.86a2 2 0 011.664.89l.812 1.22A2 2 0 0018.07 7H19a2 2 0 012 2v9a2 2 0 01-2 2H5a2 2 0 01-2-2V9z"/>
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M15 13a3 3 0 11-6 0 3 3 0 016 0z"/>
+                        </svg>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-slate-900">AI Receipt Scanner</h3>
+                        <p class="text-[11px] text-slate-500">Simulated Gemini Vision parser • Prototype</p>
+                    </div>
+                </div>
+                <button id="btn-close-scan" class="p-1.5 rounded-lg hover:bg-white/80 text-slate-500 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <!-- Step 1: Upload / Choose Sample -->
+            <div id="scan-step-upload" class="p-5 space-y-4">
+                <label for="receipt-file-input" class="block border-2 border-dashed border-slate-300 hover:border-indigo-400 hover:bg-indigo-50/30 rounded-2xl p-6 text-center transition cursor-pointer">
+                    <input id="receipt-file-input" type="file" accept="image/*" capture="environment" class="hidden">
+                    <div id="receipt-preview-wrap" class="hidden mb-3">
+                        <img id="receipt-preview-img" src="" alt="Receipt preview" class="max-h-40 mx-auto rounded-xl border border-slate-200 shadow-sm object-contain">
+                    </div>
+                    <div id="receipt-upload-placeholder" class="space-y-2">
+                        <div class="w-12 h-12 mx-auto rounded-full bg-indigo-50 text-indigo-600 flex items-center justify-center">
+                            <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"/></svg>
+                        </div>
+                        <div class="text-sm font-bold text-slate-800">Snap or upload a receipt photo</div>
+                        <div class="text-xs text-slate-500">JPG, PNG, or HEIC • Processed in simulated prototype mode</div>
+                    </div>
+                </label>
+
+                <button id="btn-parse-uploaded" type="button" class="hidden w-full py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm transition cursor-pointer">
+                    Parse Uploaded Receipt with AI
+                </button>
+
+                <div class="relative flex items-center py-1">
+                    <div class="flex-grow border-t border-slate-200"></div>
+                    <span class="shrink-0 mx-3 text-[11px] font-semibold uppercase tracking-wider text-slate-400">Or test immediately</span>
+                    <div class="flex-grow border-t border-slate-200"></div>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <button type="button" data-sample-receipt="winco" class="sample-receipt-btn flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border border-emerald-200 text-xs font-bold transition cursor-pointer">
+                        <span class="w-2 h-2 rounded-full bg-emerald-600"></span>
+                        Try Sample (WinCo)
+                    </button>
+                    <button type="button" data-sample-receipt="costco" class="sample-receipt-btn flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-red-50 hover:bg-red-100 text-red-700 border border-red-200 text-xs font-bold transition cursor-pointer">
+                        <span class="w-2 h-2 rounded-full bg-red-600"></span>
+                        Try Sample (Costco)
+                    </button>
+                </div>
+
+                <p class="text-[11px] text-slate-400 text-center leading-relaxed">
+                    Raw photos are never stored permanently. Personal card details and loyalty IDs are automatically ignored during parsing.
+                </p>
+            </div>
+
+            <!-- Step 2: Simulated AI Parsing Animation -->
+            <div id="scan-step-loading" class="hidden p-8 text-center space-y-4">
+                <div class="w-14 h-14 mx-auto rounded-2xl bg-indigo-50 border border-indigo-100 flex items-center justify-center relative">
+                    <svg class="w-7 h-7 text-indigo-600 animate-spin" fill="none" viewBox="0 0 24 24">
+                        <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
+                        <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z"></path>
+                    </svg>
+                </div>
+                <div class="space-y-1">
+                    <h4 id="scan-loading-title" class="text-sm font-bold text-slate-900">Reading receipt with Gemini Vision...</h4>
+                    <p id="scan-loading-sub" class="text-xs text-slate-500">Extracting store metadata and line items</p>
+                </div>
+                <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+                    <div id="scan-progress-bar" class="h-full bg-gradient-to-r from-indigo-600 to-violet-600 rounded-full transition-all duration-300" style="width: 20%"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Confirm Scanned Prices Review Modal -->
+    <div id="confirm-scan-modal" class="fixed inset-0 z-50 hidden bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-2xl max-w-3xl w-full shadow-2xl border border-slate-200 overflow-hidden animate-fade max-h-[92vh] flex flex-col">
+            <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+                <div>
+                    <h3 class="text-base font-bold text-slate-900">Confirm Scanned Prices</h3>
+                    <p class="text-xs text-slate-500">Review extracted line items before updating your live SmartCart Split prices.</p>
+                </div>
+                <button id="btn-close-confirm" class="p-1.5 rounded-lg hover:bg-slate-200/70 text-slate-500 cursor-pointer">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+                </button>
+            </div>
+
+            <div class="p-5 space-y-4 overflow-y-auto custom-scroll flex-1">
+                <!-- Receipt Metadata Row -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-xl p-3">
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Detected Store</label>
+                        <select id="confirm-store" class="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+                            <option value="winco">WinCo</option>
+                            <option value="walmart">Walmart</option>
+                            <option value="costco">Costco</option>
+                            <option value="sams">Sam's Club</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Store ZIP</label>
+                        <input id="confirm-zip" type="text" class="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Purchase Date</label>
+                        <input id="confirm-date" type="date" class="w-full px-2.5 py-1.5 text-xs font-semibold bg-white border border-slate-200 rounded-lg">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">Receipt Total</label>
+                        <input id="confirm-total" type="number" step="0.01" class="w-full px-2.5 py-1.5 text-xs font-bold bg-white border border-slate-200 rounded-lg">
+                    </div>
+                </div>
+
+                <!-- Math Check Indicator -->
+                <div id="confirm-math-banner" class="rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 border">
+                    <!-- Rendered dynamically -->
+                </div>
+
+                <!-- Extracted Items Table -->
+                <div class="border border-slate-200 rounded-xl overflow-x-auto custom-scroll">
+                    <table class="w-full text-left border-collapse min-w-[600px]">
+                        <thead>
+                            <tr class="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500 font-bold">
+                                <th class="py-2.5 px-3 w-10 text-center">Use</th>
+                                <th class="py-2.5 px-3">Raw Receipt Text</th>
+                                <th class="py-2.5 px-3">Matched Staple</th>
+                                <th class="py-2.5 px-3 w-24">Price ($)</th>
+                                <th class="py-2.5 px-3 w-20">Qty</th>
+                            </tr>
+                        </thead>
+                        <tbody id="confirm-items-tbody" class="divide-y divide-slate-100 text-xs">
+                            <!-- Rendered dynamically -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <div class="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex items-center justify-between gap-3">
+                <span class="text-[11px] text-slate-500">Checked items will update local prices &amp; recalculate savings.</span>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" id="btn-cancel-confirm" class="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200/70 cursor-pointer">Cancel</button>
+                    <button type="button" id="btn-save-scanned" class="px-5 py-2 rounded-xl text-xs font-bold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer">Save &amp; Update Prices</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /* -------------------------------------------------------
+         * Store Metadata & Sample Data
+         * ------------------------------------------------------- */
+        const STORES = {
+            costco: {
+                id: 'costco',
+                name: 'Costco',
+                short: 'Costco',
+                dot: 'bg-costco',
+                pillActive: 'bg-red-50 text-red-700 border-red-300 ring-1 ring-red-200',
+                headerBg: 'bg-red-600',
+                badgeBg: 'bg-red-50 text-red-700',
+                barColor: 'bg-red-600'
+            },
+            walmart: {
+                id: 'walmart',
+                name: 'Walmart',
+                short: 'Walmart',
+                dot: 'bg-walmart',
+                pillActive: 'bg-blue-50 text-blue-700 border-blue-300 ring-1 ring-blue-200',
+                headerBg: 'bg-blue-600',
+                badgeBg: 'bg-blue-50 text-blue-700',
+                barColor: 'bg-blue-600'
+            },
+            sams: {
+                id: 'sams',
+                name: "Sam's Club",
+                short: "Sam's",
+                dot: 'bg-sams',
+                pillActive: 'bg-sky-50 text-sky-900 border-sky-300 ring-1 ring-sky-200',
+                headerBg: 'bg-sky-900',
+                badgeBg: 'bg-sky-50 text-sky-900',
+                barColor: 'bg-sky-800'
+            },
+            winco: {
+                id: 'winco',
+                name: 'WinCo',
+                short: 'WinCo',
+                dot: 'bg-winco',
+                pillActive: 'bg-emerald-50 text-emerald-800 border-emerald-300 ring-1 ring-emerald-200',
+                headerBg: 'bg-emerald-700',
+                badgeBg: 'bg-emerald-50 text-emerald-800',
+                barColor: 'bg-emerald-600'
+            }
+        };
+
+        const STORE_IDS = ['costco', 'walmart', 'sams', 'winco'];
+
+        const DEFAULT_ITEMS = [
+            {
+                id: 'eggs', name: 'Large Eggs', category: 'Dairy & Eggs', qty: 1, unit: 'ct', checked: false,
+                prices: {
+                    costco: { price: 7.99, size: 24 },
+                    walmart: { price: 5.48, size: 18 },
+                    sams: { price: 7.68, size: 24 },
+                    winco: { price: 3.18, size: 12 }
+                }
+            },
+            {
+                id: 'milk', name: 'Whole Milk', category: 'Dairy & Eggs', qty: 1, unit: 'gal', checked: false,
+                prices: {
+                    costco: { price: 6.49, size: 2 },
+                    walmart: { price: 3.42, size: 1 },
+                    sams: { price: 3.18, size: 1 },
+                    winco: { price: 2.98, size: 1 }
+                }
+            },
+            {
+                id: 'chicken', name: 'Chicken Breast (Boneless)', category: 'Meat & Protein', qty: 1, unit: 'lb', checked: false,
+                prices: {
+                    costco: { price: 17.94, size: 6 },
+                    walmart: { price: 14.92, size: 5 },
+                    sams: { price: 16.45, size: 5.5 },
+                    winco: { price: 2.48, size: 1 }
+                }
+            },
+            {
+                id: 'oats', name: 'Rolled Oats', category: 'Pantry', qty: 1, unit: 'oz', checked: false,
+                prices: {
+                    costco: { price: 12.99, size: 160 },
+                    walmart: { price: 4.12, size: 42 },
+                    sams: { price: 11.48, size: 160 },
+                    winco: { price: 1.18, size: 16 }
+                }
+            },
+            {
+                id: 'oliveoil', name: 'Extra Virgin Olive Oil', category: 'Pantry', qty: 1, unit: 'oz', checked: false,
+                prices: {
+                    costco: { price: 18.99, size: 67.6 },
+                    walmart: { price: 10.94, size: 33.8 },
+                    sams: { price: 17.48, size: 67.6 },
+                    winco: { price: 11.78, size: 33.8 }
+                }
+            },
+            {
+                id: 'butter', name: 'Salted Butter', category: 'Dairy & Eggs', qty: 1, unit: 'lb', checked: false,
+                prices: {
+                    costco: { price: 13.49, size: 4 },
+                    walmart: { price: 3.98, size: 1 },
+                    sams: { price: 12.98, size: 4 },
+                    winco: { price: 3.48, size: 1 }
+                }
+            },
+            {
+                id: 'bananas', name: 'Fresh Bananas', category: 'Produce', qty: 1, unit: 'lb', checked: false,
+                prices: {
+                    costco: { price: 1.99, size: 3 },
+                    walmart: { price: 0.58, size: 1 },
+                    sams: { price: 1.58, size: 3 },
+                    winco: { price: 0.54, size: 1 }
+                }
+            },
+            {
+                id: 'beef', name: 'Ground Beef (80/20)', category: 'Meat & Protein', qty: 1, unit: 'lb', checked: false,
+                prices: {
+                    costco: { price: 21.95, size: 5 },
+                    walmart: { price: 14.94, size: 3 },
+                    sams: { price: 19.48, size: 4.5 },
+                    winco: { price: 4.18, size: 1 }
+                }
+            },
+            {
+                id: 'yogurt', name: 'Plain Greek Yogurt', category: 'Dairy & Eggs', qty: 1, unit: 'oz', checked: false,
+                prices: {
+                    costco: { price: 9.79, size: 64 },
+                    walmart: { price: 5.24, size: 32 },
+                    sams: { price: 6.48, size: 48 },
+                    winco: { price: 4.98, size: 32 }
+                }
+            },
+            {
+                id: 'papertowels', name: 'Paper Towels', category: 'Household', qty: 1, unit: 'roll', checked: false,
+                prices: {
+                    costco: { price: 19.99, size: 12 },
+                    walmart: { price: 12.98, size: 6 },
+                    sams: { price: 18.48, size: 12 },
+                    winco: { price: 11.48, size: 6 }
+                }
+            },
+            {
+                id: 'rice', name: 'Jasmine Rice', category: 'Pantry', qty: 1, unit: 'lb', checked: false,
+                prices: {
+                    costco: { price: 21.99, size: 25 },
+                    walmart: { price: 5.84, size: 5 },
+                    sams: { price: 18.98, size: 20 },
+                    winco: { price: 0.98, size: 1 }
+                }
+            },
+            {
+                id: 'coffee', name: 'Whole Bean Coffee', category: 'Beverages', qty: 1, unit: 'oz', checked: false,
+                prices: {
+                    costco: { price: 17.99, size: 40 },
+                    walmart: { price: 7.98, size: 12 },
+                    sams: { price: 16.48, size: 40 },
+                    winco: { price: 7.48, size: 12 }
+                }
+            }
+        ];
+
+        const STORAGE_KEY = 'smartcart_split_v1';
+
+        /* Sample simulated Gemini Vision receipt payloads */
+        const SAMPLE_RECEIPTS = {
+            winco: {
+                store_id: 'winco',
+                store_zip: '83440',
+                purchase_date: '2026-12-26',
+                total: 27.08,
+                items: [
+                    { raw_text: 'WC WHL MLK 1GAL', matched_id: 'milk', unit_price: 2.78, quantity: 1, size: 1, include: true },
+                    { raw_text: 'LG EGGS 12CT AA', matched_id: 'eggs', unit_price: 2.88, quantity: 1, size: 12, include: true },
+                    { raw_text: 'CHKN BRST BNLS LB', matched_id: 'chicken', unit_price: 2.28, quantity: 1, size: 1, include: true },
+                    { raw_text: 'BANANAS ORG/CONV', matched_id: 'bananas', unit_price: 0.49, quantity: 1, size: 1, include: true },
+                    { raw_text: 'JASMINE RICE BULK', matched_id: 'rice', unit_price: 0.89, quantity: 1, size: 1, include: true },
+                    { raw_text: 'GRD BEEF 80/20', matched_id: 'beef', unit_price: 3.98, quantity: 1, size: 1, include: true },
+                    { raw_text: 'SALTED BUTTER 1LB', matched_id: 'butter', unit_price: 3.28, quantity: 1, size: 1, include: true },
+                    { raw_text: 'KRK/GREEK YOG 32Z', matched_id: 'yogurt', unit_price: 4.58, quantity: 1, size: 32, include: true },
+                    { raw_text: 'WHOLE BEAN COFF 12', matched_id: 'coffee', unit_price: 5.92, quantity: 1, size: 12, include: true }
+                ]
+            },
+            costco: {
+                store_id: 'costco',
+                store_zip: '83402',
+                purchase_date: '2026-12-25',
+                total: 83.44,
+                items: [
+                    { raw_text: 'KS EVOO 2L BOTTLE', matched_id: 'oliveoil', unit_price: 16.99, quantity: 1, size: 67.6, include: true },
+                    { raw_text: 'KS PAPER TOWEL 12R', matched_id: 'papertowels', unit_price: 18.49, quantity: 1, size: 12, include: true },
+                    { raw_text: 'KS ROLLED OATS 10L', matched_id: 'oats', unit_price: 11.49, quantity: 1, size: 160, include: true },
+                    { raw_text: 'KS WHL BEAN 2.5LB', matched_id: 'coffee', unit_price: 15.99, quantity: 1, size: 40, include: true },
+                    { raw_text: 'KS BUTTER 4LB PK', matched_id: 'butter', unit_price: 11.99, quantity: 1, size: 4, include: true },
+                    { raw_text: 'KS GREEK YOG 64OZ', matched_id: 'yogurt', unit_price: 8.49, quantity: 1, size: 64, include: true }
+                ]
+            }
+        };
+
+        /* -------------------------------------------------------
+         * App State
+         * ------------------------------------------------------- */
+        let state = loadState();
+        let activeTab = 'split';
+        let sortBy = 'name';
+        let editingRef = null; // { itemId, storeId }
+        let scannedDraft = null; // Active receipt draft in Confirm modal
+        function computeOptimization() {
+            const activeStoreIds = STORE_IDS.filter(id => state.enabledStores[id]);
+            if (activeStoreIds.length === 0) {
+                return { assignments: [], storeTotals: {}, singleStoreCosts: {}, optimizedTotal: 0, bestSingle: null, worstSingle: null, prunedStores: [] };
+            }
+
+            // 1. First pass: assign each item to cheapest unit-price store among active stores
+            let candidateStores = [...activeStoreIds];
+            let prunedStores = [];
+
+            const assignItems = (allowedStores) => {
+                const map = {}; // itemId -> storeId
+                const itemDetails = state.items.map(item => {
+                    let bestStore = allowedStores[0];
+                    let bestUnit = Infinity;
+                    let worstUnit = 0;
+
+                    allowedStores.forEach(sid => {
+                        const up = unitPrice(item.prices[sid]);
+                        if (up < bestUnit) {
+                            bestUnit = up;
+                            bestStore = sid;
+                        }
+                        if (up > worstUnit) {
+                            worstUnit = up;
+                        }
+                    });
+
+                    const winEntry = item.prices[bestStore];
+                    const itemCost = winEntry.price * item.qty;
+                    const winTotalUnits = winEntry.size * item.qty;
+                    // Normalized savings vs worst active store for the same volume
+                    const estSavings = Math.max(0, (worstUnit - bestUnit) * winTotalUnits);
+
+                    map[item.id] = bestStore;
+                    return { item, bestStore, bestUnit, worstUnit, winEntry, itemCost, estSavings };
+                });
+                return { map, itemDetails };
+            };
+
+            let current = assignItems(candidateStores);
+
+            // 2. Apply Minimum Savings Threshold slider: iteratively drop the store whose removal costs the least extra
+            const threshold = Number(state.minSavingsThreshold) || 0;
+            if (threshold > 0) {
+                let keepPruning = true;
+                while (keepPruning && candidateStores.length > 1) {
+                    const storesUsed = [...new Set(current.itemDetails.map(d => d.bestStore))];
+                    if (storesUsed.length <= 1) break;
+
+                    let lowestMarginalSavings = Infinity;
+                    let storeToDrop = null;
+
+                    storesUsed.forEach(sid => {
+                        const remaining = storesUsed.filter(s => s !== sid);
+                        const alt = assignItems(remaining);
+                        // Calculate how much extra it costs in normalized unit price if we skip `sid`
+                        let extraCost = 0;
+                        current.itemDetails.forEach(d => {
+                            if (d.bestStore === sid) {
+                                const altDetail = alt.itemDetails.find(a => a.item.id === d.item.id);
+                                const vol = d.winEntry.size * d.item.qty;
+                                extraCost += Math.max(0, (altDetail.bestUnit - d.bestUnit) * vol);
+                            }
+                        });
+                        if (extraCost < lowestMarginalSavings) {
+                            lowestMarginalSavings = extraCost;
+                            storeToDrop = sid;
+                        }
+                    });
+
+                    if (storeToDrop && lowestMarginalSavings < threshold) {
+                        candidateStores = candidateStores.filter(s => s !== storeToDrop);
+                        prunedStores.push({ id: storeToDrop, extraCost: lowestMarginalSavings });
+                        current = assignItems(candidateStores);
+                    } else {
+                        keepPruning = false;
+                    }
+                }
+            }
+
+            // 3. Group winning items by store and compute totals
+            const storeTotals = {};
+            const grouped = {};
+            STORE_IDS.forEach(id => { storeTotals[id] = 0; grouped[id] = []; });
+
+            let optimizedTotal = 0;
+            current.itemDetails.forEach(d => {
+                storeTotals[d.bestStore] += d.itemCost;
+                optimizedTotal += d.itemCost;
+                grouped[d.bestStore].push(d);
+            });
+
+            // 4. Compute normalized single-store cart cost (buying exact winning volume at each single store)
+            const singleStoreCosts = {};
+            activeStoreIds.forEach(sid => {
+                let total = 0;
+                current.itemDetails.forEach(d => {
+                    const vol = d.winEntry.size * d.item.qty;
+                    const up = unitPrice(d.item.prices[sid]);
+                    total += up * vol;
+                });
+                singleStoreCosts[sid] = total;
+            });
+
+            // Best & Worst Single Store among active stores
+            let bestSingle = null;
+            let worstSingle = null;
+            activeStoreIds.forEach(sid => {
+                const cost = singleStoreCosts[sid];
+                if (!bestSingle || cost < bestSingle.cost) bestSingle = { id: sid, cost };
+                if (!worstSingle || cost > worstSingle.cost) worstSingle = { id: sid, cost };
+            });
+
+            return {
+                assignments: current.itemDetails,
+                grouped,
+                storeTotals,
+                singleStoreCosts,
+                optimizedTotal,
+                bestSingle,
+                worstSingle,
+                prunedStores
+            };
+        }
+
+        /* -------------------------------------------------------
+         * Toast Helper
+         * ------------------------------------------------------- */
+        let toastTimer = null;
+        function showToast(msg) {
+            const el = document.getElementById('toast');
+            const text = document.getElementById('toast-msg');
+            text.textContent = msg;
+            el.classList.remove('hidden');
+            clearTimeout(toastTimer);
+            toastTimer = setTimeout(() => el.classList.add('hidden'), 2800);
+        }
+
+        /* -------------------------------------------------------
+         * Formatting Helpers
+         * ------------------------------------------------------- */
+        const fmt = (n) => '$' + (Number.isFinite(n) ? n.toFixed(2) : '0.00');
+        const fmtUnit = (n, unit) => {
+            if (!Number.isFinite(n)) return '—';
+            return `$${n < 0.1 ? n.toFixed(3) : n.toFixed(2)}/${unit}`;
+        };
+
+        /* -------------------------------------------------------
+         * Rendering Functions
+         * ------------------------------------------------------- */
+        function renderStoreToggles() {
+            const container = document.getElementById('store-toggles');
+            container.innerHTML = '';
+            STORE_IDS.forEach(id => {
+                const st = STORES[id];
+                const enabled = state.enabledStores[id];
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.className = `inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-bold border transition cursor-pointer ${
+                    enabled
+                        ? st.pillActive
+                        : 'bg-slate-50 text-slate-400 border-slate-200 hover:bg-slate-100 line-through'
+                }`;
+                btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full ${enabled ? st.dot : 'bg-slate-300'}"></span>${st.name}`;
+                btn.addEventListener('click', () => {
+                    const enabledCount = STORE_IDS.filter(s => state.enabledStores[s]).length;
+                    if (enabled && enabledCount === 1) {
+                        showToast('Keep at least one store enabled.');
+                        return;
+                    }
+                    state.enabledStores[id] = !enabled;
+                    saveState();
+                    renderAll();
+                });
+                container.appendChild(btn);
+            });
+        }
+
+        function renderKPIs(opt) {
+            const usedStores = STORE_IDS.filter(id => opt.grouped[id] && opt.grouped[id].length > 0);
+            document.getElementById('kpi-optimized-total').textContent = fmt(opt.optimizedTotal);
+            document.getElementById('kpi-stops-badge').textContent = `${usedStores.length} stop${usedStores.length === 1 ? '' : 's'}`;
+            document.getElementById('kpi-items-count').textContent = `${state.items.length} item${state.items.length === 1 ? '' : 's'} in cart`;
+
+            const saveBest = opt.bestSingle ? Math.max(0, opt.bestSingle.cost - opt.optimizedTotal) : 0;
+            const saveWorst = opt.worstSingle ? Math.max(0, opt.worstSingle.cost - opt.optimizedTotal) : 0;
+
+            document.getElementById('kpi-save-best').textContent = fmt(saveBest);
+            document.getElementById('kpi-best-single-name').textContent = opt.bestSingle
+                ? `vs. all at ${STORES[opt.bestSingle.id].name} (${fmt(opt.bestSingle.cost)})`
+                : '—';
+
+            document.getElementById('kpi-save-worst').textContent = fmt(saveWorst);
+            document.getElementById('kpi-worst-single-name').textContent = opt.worstSingle
+                ? `vs. all at ${STORES[opt.worstSingle.id].name} (${fmt(opt.worstSingle.cost)})`
+                : '—';
+
+            const effNote = document.getElementById('kpi-efficiency-note');
+            if (opt.prunedStores.length > 0) {
+                const names = opt.prunedStores.map(p => STORES[p.id].name).join(', ');
+                effNote.innerHTML = `Skipped <strong>${names}</strong> because saving was under your <strong>${fmt(state.minSavingsThreshold)}</strong> threshold.`;
+            } else if (usedStores.length === 1) {
+                effNote.textContent = `Everything is cheapest at ${STORES[usedStores[0]].name} — single stop!`;
+            } else {
+                effNote.textContent = `Splitting across ${usedStores.length} stores maximizes your unit-price savings.`;
+            }
+
+            const checkedCount = state.items.filter(i => i.checked).length;
+            document.getElementById('kpi-checked-progress').textContent = `${checkedCount} / ${state.items.length} checked off in-store`;
+        }
+
+        function renderSplitView(opt) {
+            const grid = document.getElementById('split-grid');
+            grid.innerHTML = '';
+
+            // Order stops by WinCo/Costco/Sam's/Walmart or by item count
+            const stops = STORE_IDS.filter(id => opt.grouped[id] && opt.grouped[id].length > 0);
+            if (stops.length === 0) {
+                grid.innerHTML = `<div class="col-span-full bg-white rounded-2xl border border-slate-200 p-8 text-center text-sm text-slate-500">No items in your cart yet. Click <strong>+ Add Item</strong> to get started.</div>`;
+                return;
+            }
+
+            stops.forEach((sid, idx) => {
+                const st = STORES[sid];
+                const items = opt.grouped[sid];
+                const subtotal = opt.storeTotals[sid];
+
+                const card = document.createElement('div');
+                card.className = 'bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col';
+
+                const rowsHtml = items.map(d => {
+                    const it = d.item;
+                    return `
+                        <label class="flex items-start gap-3 px-4 py-3 hover:bg-slate-50 transition cursor-pointer select-none border-b border-slate-100 last:border-b-0">
+                            <input type="checkbox" data-check-id="${it.id}" ${it.checked ? 'checked' : ''} class="mt-1 w-4 h-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500 cursor-pointer shrink-0">
+                            <div class="flex-1 min-w-0 ${it.checked ? 'item-checked' : ''}">
+                                <div class="flex items-center justify-between gap-2">
+                                    <span class="text-sm font-semibold text-slate-900 truncate">${it.name}</span>
+                                    <span class="text-sm font-bold text-slate-900 shrink-0">${fmt(d.itemCost)}</span>
+                                </div>
+                                <div class="flex items-center justify-between gap-2 mt-0.5 text-xs text-slate-500">
+                                    <span>${it.qty > 1 ? `${it.qty}× ` : ''}${d.winEntry.size} ${it.unit} pack • <span class="font-medium text-emerald-700">${fmtUnit(d.bestUnit, it.unit)}</span></span>
+                                    ${d.estSavings >= 0.05 ? `<span class="text-[11px] font-semibold text-emerald-700 bg-emerald-50 px-1.5 py-0.5 rounded">Save ${fmt(d.estSavings)}</span>` : ''}
+                                </div>
+                            </div>
+                        </label>
+                    `;
+                }).join('');
+
+                card.innerHTML = `
+                    <div class="${st.headerBg} text-white px-4 py-3 flex items-center justify-between">
+                        <div class="flex items-center gap-2.5">
+                            <span class="w-6 h-6 rounded-full bg-white/20 text-xs font-extrabold flex items-center justify-center">${idx + 1}</span>
+                            <div>
+                                <h3 class="text-sm font-bold leading-tight">Stop ${idx + 1}: ${st.name}</h3>
+                                <span class="text-[11px] text-white/80">${items.length} item${items.length === 1 ? '' : 's'} to pick up</span>
+                            </div>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-[10px] uppercase tracking-wider text-white/75 font-semibold">Est. Subtotal</div>
+                            <div class="text-base font-extrabold">${fmt(subtotal)}</div>
+                        </div>
+                    </div>
+                    <div class="flex-1 divide-y divide-slate-100">${rowsHtml}</div>
+                `;
+                grid.appendChild(card);
+            });
+
+            // Attach checkbox handlers
+            grid.querySelectorAll('input[data-check-id]').forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    const id = e.target.getAttribute('data-check-id');
+                    const found = state.items.find(i => i.id === id);
+                    if (found) {
+                        found.checked = e.target.checked;
+                        saveState();
+                        renderAll();
+                    }
+                });
+            });
+        }
+
+        function renderMatrixView(opt) {
+            const tbody = document.getElementById('matrix-tbody');
+            tbody.innerHTML = '';
+
+            // Sort items
+            let list = [...opt.assignments];
+            if (sortBy === 'name') {
+                list.sort((a, b) => a.item.name.localeCompare(b.item.name));
+            } else if (sortBy === 'category') {
+                list.sort((a, b) => a.item.category.localeCompare(b.item.category) || a.item.name.localeCompare(b.item.name));
+            } else if (sortBy === 'savings') {
+                list.sort((a, b) => b.estSavings - a.estSavings);
+            }
+
+            list.forEach(d => {
+                const it = d.item;
+                const tr = document.createElement('tr');
+                tr.className = 'hover:bg-slate-50/70 transition';
+
+                const cellsHtml = STORE_IDS.map(sid => {
+                    const entry = it.prices[sid];
+                    const up = unitPrice(entry);
+                    const isBest = d.bestStore === sid;
+                    const disabled = !state.enabledStores[sid];
+
+                    return `
+                        <td class="py-2.5 px-3 text-center">
+                            <button type="button" data-edit-item="${it.id}" data-edit-store="${sid}"
+                                class="w-full rounded-xl p-2 border transition cursor-pointer ${
+                                    disabled
+                                        ? 'bg-slate-50 border-slate-100 opacity-45 hover:opacity-80'
+                                        : isBest
+                                            ? 'bg-emerald-50 border-emerald-300 ring-1 ring-emerald-200 hover:bg-emerald-100/70'
+                                            : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
+                                }">
+                                <div class="flex items-center justify-center gap-1">
+                                    <span class="text-xs font-bold ${isBest && !disabled ? 'text-emerald-900' : 'text-slate-900'}">${fmt(entry.price)}</span>
+                                    ${isBest && !disabled ? '<span class="text-[9px] font-extrabold uppercase px-1.5 py-0.2 rounded bg-emerald-600 text-white">BEST</span>' : ''}
+                                </div>
+                                <div class="text-[11px] ${isBest && !disabled ? 'text-emerald-700 font-semibold' : 'text-slate-500'} mt-0.5">
+                                    ${entry.size} ${it.unit} • ${fmtUnit(up, it.unit)}
+                                </div>
+                            </button>
+                        </td>
+                    `;
+                }).join('');
+
+                tr.innerHTML = `
+                    <td class="py-3 px-4">
+                        <div class="font-bold text-slate-900 text-sm">${it.name}</div>
+                        <div class="flex items-center gap-2 mt-1">
+                            <span class="text-[10px] font-semibold px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${it.category}</span>
+                            <div class="inline-flex items-center border border-slate-200 rounded-lg bg-white overflow-hidden">
+                                <button type="button" data-qty-minus="${it.id}" class="px-1.5 py-0.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">−</button>
+                                <span class="px-2 text-xs font-semibold text-slate-800">${it.qty}</span>
+                                <button type="button" data-qty-plus="${it.id}" class="px-1.5 py-0.5 text-xs font-bold text-slate-600 hover:bg-slate-100 cursor-pointer">+</button>
+                            </div>
+                        </div>
+                    </td>
+                    ${cellsHtml}
+                    <td class="py-3 px-4 text-right">
+                        <button type="button" data-delete-item="${it.id}" title="Remove item" class="p-1.5 rounded-lg text-slate-400 hover:text-red-600 hover:bg-red-50 transition cursor-pointer">
+                            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+                        </button>
+                    </td>
+                `;
+                tbody.appendChild(tr);
+            });
+
+            // Attach inline edit listeners
+            tbody.querySelectorAll('button[data-edit-item]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const itemId = btn.getAttribute('data-edit-item');
+                    const storeId = btn.getAttribute('data-edit-store');
+                    openEditModal(itemId, storeId);
+                });
+            });
+            tbody.querySelectorAll('button[data-qty-minus]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const it = state.items.find(i => i.id === btn.getAttribute('data-qty-minus'));
+                    if (it && it.qty > 1) { it.qty--; saveState(); renderAll(); }
+                });
+            });
+            tbody.querySelectorAll('button[data-qty-plus]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const it = state.items.find(i => i.id === btn.getAttribute('data-qty-plus'));
+                    if (it) { it.qty++; saveState(); renderAll(); }
+                });
+            });
+            tbody.querySelectorAll('button[data-delete-item]').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    const id = btn.getAttribute('data-delete-item');
+                    state.items = state.items.filter(i => i.id !== id);
+                    saveState();
+                    renderAll();
+                    showToast('Item removed from list');
+                });
+            });
+        }
+
+        function renderBarChart(opt) {
+            const container = document.getElementById('bar-chart-container');
+            container.innerHTML = '';
+
+            const rows = [
+                { label: 'SmartCart Split (Optimized)', cost: opt.optimizedTotal, barClass: 'bg-gradient-to-r from-emerald-500 to-teal-600', highlight: true }
+            ];
+            STORE_IDS.forEach(sid => {
+                if (state.enabledStores[sid] && Number.isFinite(opt.singleStoreCosts[sid])) {
+                    rows.push({
+                        label: `Only ${STORES[sid].name}`,
+                        cost: opt.singleStoreCosts[sid],
+                        barClass: STORES[sid].barColor,
+                        highlight: false
+                    });
+                }
+            });
+
+            const maxCost = Math.max(...rows.map(r => r.cost), 1);
+
+            rows.forEach(r => {
+                const pct = Math.max(8, (r.cost / maxCost) * 100);
+                const diff = r.cost - opt.optimizedTotal;
+                const row = document.createElement('div');
+                row.className = 'space-y-1.5';
+                row.innerHTML = `
+                    <div class="flex items-center justify-between text-xs">
+                        <span class="font-bold ${r.highlight ? 'text-emerald-700' : 'text-slate-700'}">${r.label}</span>
+                        <div class="flex items-center gap-2">
+                            ${!r.highlight && diff > 0.01 ? `<span class="text-[11px] font-semibold text-red-600">+${fmt(diff)} more</span>` : ''}
+                            ${r.highlight ? `<span class="text-[11px] font-bold text-emerald-700 bg-emerald-50 px-2 py-0.5 rounded-full">Best</span>` : ''}
+                            <span class="font-extrabold text-slate-900 w-16 text-right">${fmt(r.cost)}</span>
+                        </div>
+                    </div>
+                    <div class="w-full h-7 bg-slate-100 rounded-xl overflow-hidden p-0.5">
+                        <div class="h-full rounded-lg transition-all duration-500 ${r.barClass}" style="width: ${pct}%"></div>
+                    </div>
+                `;
+                container.appendChild(row);
+            });
+        }
+
+        function renderAll() {
+            const opt = computeOptimization();
+            renderStoreToggles();
+            renderKPIs(opt);
+            renderSplitView(opt);
+            renderMatrixView(opt);
+            renderBarChart(opt);
+        }
+
+        /* -------------------------------------------------------
+         * Modal & Actions
+         * ------------------------------------------------------- */
+        function openEditModal(itemId, storeId) {
+            const item = state.items.find(i => i.id === itemId);
+            if (!item) return;
+            editingRef = { itemId, storeId };
+            document.getElementById('edit-modal-title').textContent = `Edit ${STORES[storeId].name} Price`;
+            document.getElementById('edit-modal-subtitle').textContent = item.name;
+            document.getElementById('edit-price-input').value = item.prices[storeId].price;
+            document.getElementById('edit-size-input').value = item.prices[storeId].size;
+            document.getElementById('edit-size-label').textContent = `Pack Size (${item.unit})`;
+            document.getElementById('edit-price-modal').classList.remove('hidden');
+            document.getElementById('edit-price-input').focus();
+        }
+
+        function closeEditModal() {
+            document.getElementById('edit-price-modal').classList.add('hidden');
+            editingRef = null;
+        }
+
+        function exportShoppingList() {
+            const opt = computeOptimization();
+            const stops = STORE_IDS.filter(id => opt.grouped[id] && opt.grouped[id].length > 0);
+            let lines = [`SmartCart Split — Optimized Shopping Trip`, `Total Est.: ${fmt(opt.optimizedTotal)}`, `--------------------------------`];
+
+            stops.forEach((sid, idx) => {
+                lines.push(`\nSTOP ${idx + 1}: ${STORES[sid].name.toUpperCase()} (${fmt(opt.storeTotals[sid])})`);
+                opt.grouped[sid].forEach(d => {
+                    const mark = d.item.checked ? '[x]' : '[ ]';
+                    lines.push(`${mark} ${d.item.name} (${d.item.qty > 1 ? d.item.qty + '× ' : ''}${d.winEntry.size} ${d.item.unit}) — ${fmt(d.itemCost)}`);
+                });
+            });
+
+            if (opt.bestSingle) {
+                const save = Math.max(0, opt.bestSingle.cost - opt.optimizedTotal);
+                lines.push(`\nSavings vs. ${STORES[opt.bestSingle.id].name} only: ${fmt(save)}`);
+            }
+
+            const text = lines.join('\n');
+            // Use execCommand('copy') for reliable iframe clipboard support
+            const ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed';
+            ta.style.left = '-9999px';
+            document.body.appendChild(ta);
+            ta.select();
+            try {
+                document.execCommand('copy');
+                showToast('Split shopping list copied to clipboard!');
+            } catch (err) {
+                showToast('Could not copy automatically.');
+            }
+            document.body.removeChild(ta);
+        }
+
+        /* -------------------------------------------------------
+         * Event Wiring
+         * ------------------------------------------------------- */
+        document.addEventListener('DOMContentLoaded', () => {
+            // Threshold slider
+            const slider = document.getElementById('threshold-slider');
+            const sliderVal = document.getElementById('threshold-value');
+            slider.value = state.minSavingsThreshold || 0;
+            sliderVal.textContent = fmt(slider.value);
+            slider.addEventListener('input', () => {
+                state.minSavingsThreshold = parseFloat(slider.value);
+                sliderVal.textContent = fmt(state.minSavingsThreshold);
+                saveState();
+                renderAll();
+            });
+
+            // Tabs
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    activeTab = btn.getAttribute('data-tab');
+                    document.querySelectorAll('.tab-btn').forEach(b => {
+                        b.className = 'tab-btn px-4 py-2 rounded-lg text-xs font-bold transition text-slate-600 hover:text-slate-900 cursor-pointer';
+                    });
+                    btn.className = 'tab-btn px-4 py-2 rounded-lg text-xs font-bold transition bg-white text-slate-900 shadow-sm cursor-pointer';
+
+                    document.getElementById('tab-split').classList.toggle('hidden', activeTab !== 'split');
+                    document.getElementById('tab-matrix').classList.toggle('hidden', activeTab !== 'matrix');
+                    document.getElementById('tab-chart').classList.toggle('hidden', activeTab !== 'chart');
+                });
+            });
+
+            // Sort select
+            document.getElementById('sort-select').addEventListener('change', (e) => {
+                sortBy = e.target.value;
+                renderAll();
+            });
+
+            // Export button
+            document.getElementById('btn-export').addEventListener('click', exportShoppingList);
+
+            // Reset button
+            document.getElementById('btn-reset').addEventListener('click', () => {
+                state = {
+                    items: JSON.parse(JSON.stringify(DEFAULT_ITEMS)),
+                    enabledStores: { costco: true, walmart: true, sams: true, winco: true },
+                    minSavingsThreshold: 0
+                };
+                slider.value = 0;
+                sliderVal.textContent = '$0.00';
+                saveState();
+                renderAll();
+                showToast('Reset to default sample prices');
+            });
+
+            // Add Item Modal
+            const addModal = document.getElementById('add-modal');
+            document.getElementById('btn-open-add').addEventListener('click', () => addModal.classList.remove('hidden'));
+            document.getElementById('btn-close-add').addEventListener('click', () => addModal.classList.add('hidden'));
+            document.getElementById('btn-cancel-add').addEventListener('click', () => addModal.classList.add('hidden'));
+
+            document.getElementById('add-item-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                const newItem = {
+                    id: 'item_' + Date.now(),
+                    name: document.getElementById('new-name').value.trim(),
+                    category: document.getElementById('new-category').value,
+                    qty: Math.max(1, parseInt(document.getElementById('new-qty').value, 10) || 1),
+                    unit: document.getElementById('new-unit').value,
+                    checked: false,
+                    prices: {
+                        costco: {
+                            price: parseFloat(document.getElementById('new-costco-price').value) || 0,
+                            size: parseFloat(document.getElementById('new-costco-size').value) || 1
+                        },
+                        walmart: {
+                            price: parseFloat(document.getElementById('new-walmart-price').value) || 0,
+                            size: parseFloat(document.getElementById('new-walmart-size').value) || 1
+                        },
+                        sams: {
+                            price: parseFloat(document.getElementById('new-sams-price').value) || 0,
+                            size: parseFloat(document.getElementById('new-sams-size').value) || 1
+                        },
+                        winco: {
+                            price: parseFloat(document.getElementById('new-winco-price').value) || 0,
+                            size: parseFloat(document.getElementById('new-winco-size').value) || 1
+                        }
+                    }
+                };
+                state.items.push(newItem);
+                saveState();
+                e.target.reset();
+                addModal.classList.add('hidden');
+                renderAll();
+                showToast(`Added "${newItem.name}" to your cart!`);
+            });
+
+            // Edit Price Modal
+            document.getElementById('btn-close-edit').addEventListener('click', closeEditModal);
+            document.getElementById('btn-cancel-edit').addEventListener('click', closeEditModal);
+            document.getElementById('edit-price-form').addEventListener('submit', (e) => {
+                e.preventDefault();
+                if (!editingRef) return;
+                const item = state.items.find(i => i.id === editingRef.itemId);
+                if (item) {
+                    item.prices[editingRef.storeId] = {
+                        price: Math.max(0, parseFloat(document.getElementById('edit-price-input').value) || 0),
+                        size: Math.max(0.01, parseFloat(document.getElementById('edit-size-input').value) || 1)
+                    };
+                    saveState();
+                    renderAll();
+                    showToast(`Updated ${item.name} at ${STORES[editingRef.storeId].name}`);
+                }
+                closeEditModal();
+            });
+
+            // Receipt Scanner Modal & Flow
+            setupReceiptScanner();
+
+            // Initial Render
+            renderAll();
+        });
+
+        /* -------------------------------------------------------
+         * AI Receipt Scanner & Confirm Review Logic
+         * ------------------------------------------------------- */
+        function setupReceiptScanner() {
+            const scanModal = document.getElementById('scan-modal');
+            const confirmModal = document.getElementById('confirm-scan-modal');
+            const stepUpload = document.getElementById('scan-step-upload');
+            const stepLoading = document.getElementById('scan-step-loading');
+            const fileInput = document.getElementById('receipt-file-input');
+            const previewWrap = document.getElementById('receipt-preview-wrap');
+            const previewImg = document.getElementById('receipt-preview-img');
+            const placeholder = document.getElementById('receipt-upload-placeholder');
+            const btnParseUploaded = document.getElementById('btn-parse-uploaded');
+
+            const openScan = () => {
+                stepUpload.classList.remove('hidden');
+                stepLoading.classList.add('hidden');
+                scanModal.classList.remove('hidden');
+            };
+            const closeScan = () => scanModal.classList.add('hidden');
+            const closeConfirm = () => {
+                confirmModal.classList.add('hidden');
+                scannedDraft = null;
+            };
+
+            document.getElementById('btn-open-scan').addEventListener('click', openScan);
+            document.getElementById('btn-close-scan').addEventListener('click', closeScan);
+            document.getElementById('btn-close-confirm').addEventListener('click', closeConfirm);
+            document.getElementById('btn-cancel-confirm').addEventListener('click', closeConfirm);
+
+            // Handle image upload preview
+            fileInput.addEventListener('change', (e) => {
+                const file = e.target.files && e.target.files[0];
+                if (!file) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    previewImg.src = ev.target.result;
+                    previewWrap.classList.remove('hidden');
+                    placeholder.classList.add('hidden');
+                    btnParseUploaded.classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            });
+
+            // Trigger simulated AI parsing animation
+            const runSimulatedParse = (sampleKey) => {
+                stepUpload.classList.add('hidden');
+                stepLoading.classList.remove('hidden');
+                const titleEl = document.getElementById('scan-loading-title');
+                const subEl = document.getElementById('scan-loading-sub');
+                const bar = document.getElementById('scan-progress-bar');
+
+                const stages = [
+                    { pct: '25%', title: 'Reading receipt with Gemini Vision...', sub: 'Extracting store metadata and line items' },
+                    { pct: '65%', title: 'Matching abbreviations to staples...', sub: 'Normalizing unit prices and pack sizes' },
+                    { pct: '95%', title: 'Checking totals...', sub: 'Verifying line-item math before review' }
+                ];
+
+                let i = 0;
+                bar.style.width = stages[0].pct;
+                titleEl.textContent = stages[0].title;
+                subEl.textContent = stages[0].sub;
+
+                const timer = setInterval(() => {
+                    i++;
+                    if (i < stages.length) {
+                        bar.style.width = stages[i].pct;
+                        titleEl.textContent = stages[i].title;
+                        subEl.textContent = stages[i].sub;
+                    } else {
+                        clearInterval(timer);
+                        closeScan();
+                        const source = SAMPLE_RECEIPTS[sampleKey] || SAMPLE_RECEIPTS.winco;
+                        scannedDraft = JSON.parse(JSON.stringify(source));
+                        openConfirmModal();
+                    }
+                }, 650);
+            };
+
+            btnParseUploaded.addEventListener('click', () => runSimulatedParse('winco'));
+            document.querySelectorAll('.sample-receipt-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    runSimulatedParse(btn.getAttribute('data-sample-receipt'));
+                });
+            });
+
+            // Confirm modal metadata changes
+            document.getElementById('confirm-total').addEventListener('input', (e) => {
+                if (!scannedDraft) return;
+                scannedDraft.total = parseFloat(e.target.value) || 0;
+                renderConfirmMath();
+            });
+
+            // Save & Update Prices
+            document.getElementById('btn-save-scanned').addEventListener('click', () => {
+                if (!scannedDraft) return;
+                const storeId = document.getElementById('confirm-store').value;
+                let updatedCount = 0;
+
+                scannedDraft.items.forEach(row => {
+                    if (!row.include || !row.matched_id) return;
+                    const staple = state.items.find(it => it.id === row.matched_id);
+                    if (staple && staple.prices[storeId]) {
+                        staple.prices[storeId].price = Math.max(0, parseFloat(row.unit_price) || 0);
+                        if (row.size && row.size > 0) {
+                            staple.prices[storeId].size = row.size;
+                        }
+                        updatedCount++;
+                    }
+                });
+
+                saveState();
+                const opt = computeOptimization();
+                renderAll();
+                closeConfirm();
+
+                const saveBest = opt.bestSingle ? Math.max(0, opt.bestSingle.cost - opt.optimizedTotal) : 0;
+                showToast(`Updated ${updatedCount} ${STORES[storeId].name} price${updatedCount === 1 ? '' : 's'}! New savings: ${fmt(saveBest)}`);
+            });
+        }
+
+        function openConfirmModal() {
+            if (!scannedDraft) return;
+            document.getElementById('confirm-store').value = scannedDraft.store_id;
+            document.getElementById('confirm-zip').value = scannedDraft.store_zip;
+            document.getElementById('confirm-date').value = scannedDraft.purchase_date;
+            document.getElementById('confirm-total').value = scannedDraft.total.toFixed(2);
+            renderConfirmItems();
+            renderConfirmMath();
+            document.getElementById('confirm-scan-modal').classList.remove('hidden');
+        }
+
+        function renderConfirmItems() {
+            const tbody = document.getElementById('confirm-items-tbody');
+            tbody.innerHTML = '';
+
+            const stapleOptions = state.items.map(it =>
+                `<option value="${it.id}">${it.name}</option>`
+            ).join('');
+
+            scannedDraft.items.forEach((row, idx) => {
+                const tr = document.createElement('tr');
+                tr.className = row.include ? 'bg-white' : 'bg-slate-50 opacity-55';
+                tr.innerHTML = `
+                    <td class="py-2.5 px-3 text-center">
+                        <input type="checkbox" data-scan-idx="${idx}" class="scan-include-cb w-4 h-4 rounded border-slate-300 text-emerald-600 cursor-pointer" ${row.include ? 'checked' : ''}>
+                    </td>
+                    <td class="py-2.5 px-3 font-mono text-[11px] font-semibold text-slate-700">${row.raw_text}</td>
+                    <td class="py-2.5 px-3">
+                        <select data-scan-idx="${idx}" class="scan-match-sel w-full px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white">
+                            <option value="">— Skip item —</option>
+                            ${stapleOptions}
+                        </select>
+                    </td>
+                    <td class="py-2.5 px-3">
+                        <input type="number" step="0.01" min="0" data-scan-idx="${idx}" value="${Number(row.unit_price).toFixed(2)}" class="scan-price-inp w-20 px-2 py-1 text-xs font-bold border border-slate-200 rounded-lg bg-white">
+                    </td>
+                    <td class="py-2.5 px-3">
+                        <input type="number" step="1" min="1" data-scan-idx="${idx}" value="${row.quantity}" class="scan-qty-inp w-14 px-2 py-1 text-xs border border-slate-200 rounded-lg bg-white">
+                    </td>
+                `;
+                tbody.appendChild(tr);
+                tr.querySelector('.scan-match-sel').value = row.matched_id || '';
+            });
+
+            tbody.querySelectorAll('.scan-include-cb').forEach(cb => {
+                cb.addEventListener('change', (e) => {
+                    const idx = Number(e.target.getAttribute('data-scan-idx'));
+                    scannedDraft.items[idx].include = e.target.checked;
+                    renderConfirmItems();
+                    renderConfirmMath();
+                });
+            });
+            tbody.querySelectorAll('.scan-match-sel').forEach(sel => {
+                sel.addEventListener('change', (e) => {
+                    const idx = Number(e.target.getAttribute('data-scan-idx'));
+                    scannedDraft.items[idx].matched_id = e.target.value;
+                });
+            });
+            tbody.querySelectorAll('.scan-price-inp').forEach(inp => {
+                inp.addEventListener('input', (e) => {
+                    const idx = Number(e.target.getAttribute('data-scan-idx'));
+                    scannedDraft.items[idx].unit_price = parseFloat(e.target.value) || 0;
+                    renderConfirmMath();
+                });
+            });
+            tbody.querySelectorAll('.scan-qty-inp').forEach(inp => {
+                inp.addEventListener('input', (e) => {
+                    const idx = Number(e.target.getAttribute('data-scan-idx'));
+                    scannedDraft.items[idx].quantity = Math.max(1, parseFloat(e.target.value) || 1);
+                    renderConfirmMath();
+                });
+            });
+        }
+
+        function renderConfirmMath() {
+            if (!scannedDraft) return;
+            const sum = scannedDraft.items
+                .filter(r => r.include)
+                .reduce((acc, r) => acc + (parseFloat(r.unit_price) || 0) * (parseFloat(r.quantity) || 1), 0);
+            const receiptTotal = parseFloat(scannedDraft.total) || 0;
+            const diff = Math.abs(sum - receiptTotal);
+            const banner = document.getElementById('confirm-math-banner');
+
+            if (diff <= 0.05) {
+                banner.className = 'rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 border bg-emerald-50 border-emerald-200 text-emerald-800';
+                banner.innerHTML = `<span class="font-bold">Math check passed</span><span>Selected items: <strong>${fmt(sum)}</strong> • Receipt total: <strong>${fmt(receiptTotal)}</strong></span>`;
+            } else {
+                banner.className = 'rounded-xl px-3.5 py-2.5 text-xs flex items-center justify-between gap-2 border bg-amber-50 border-amber-200 text-amber-800';
+                banner.innerHTML = `<span class="font-bold">Difference detected (${fmt(diff)})</span><span>Selected items: <strong>${fmt(sum)}</strong> • Receipt total: <strong>${fmt(receiptTotal)}</strong></span>`;
+            }
+        }
+    </script>
+</body>
+</html>
